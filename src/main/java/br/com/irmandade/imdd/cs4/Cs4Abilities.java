@@ -6,7 +6,9 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -22,6 +24,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.hurtingprojectile.DragonFireball;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.UseCooldown;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -29,11 +33,10 @@ import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -55,6 +58,16 @@ public final class Cs4Abilities {
     // Escudo
     private static final int ESCUDO_COOLDOWN = 200;            // 10s
 
+    /** Grupo próprio do cooldown da rajada, separado do cooldown do escudo (machado). */
+    private static final Identifier RAJADA = Identifier.fromNamespaceAndPath("imdd", "escudo_rajada");
+
+    /** Item de mentira que só serve para consultar o cooldown do grupo RAJADA. */
+    public static ItemStack marcaDaRajada() {
+        ItemStack marca = new ItemStack(Items.SHIELD);
+        marca.set(DataComponents.USE_COOLDOWN, new UseCooldown(ESCUDO_COOLDOWN / 20.0f, Optional.of(RAJADA)));
+        return marca;
+    }
+
     // Poção
     private static final int POCAO_COOLDOWN = 100;             // 5s
     private static final int POCAO_COR = 15925418;
@@ -67,8 +80,6 @@ public final class Cs4Abilities {
     private record Pool(AreaEffectCloud cloud, UUID owner) {}
 
     private static final List<Pool> POOLS = new ArrayList<>();
-
-    private static final Map<UUID, Integer> ESCUDO_READY = new HashMap<>();   // tick em que o escudo pode disparar de novo
 
     private Cs4Abilities() {}
 
@@ -109,10 +120,8 @@ public final class Cs4Abilities {
             // não bloqueia o uso normal (o escudo continua levantando); só dispara a rajada quando o cooldown acabou
             if (!w.isClientSide()) {
                 ServerPlayer sp = (ServerPlayer) p;
-                MinecraftServer server = ((ServerLevel) w).getServer();
-                int now = server.getTickCount();
-                if (now >= ESCUDO_READY.getOrDefault(sp.getUUID(), 0)) {
-                    ESCUDO_READY.put(sp.getUUID(), now + ESCUDO_COOLDOWN);
+                if (!sp.getCooldowns().isOnCooldown(marcaDaRajada())) {
+                    sp.getCooldowns().addCooldown(RAJADA, ESCUDO_COOLDOWN);   // o jogo envia ao cliente, que desenha a sombra
                     RelicAbilities.sonicBoom(sp, (ServerLevel) w);   // a mesma rajada do Warden da Relíquia do Warden
                 }
             }

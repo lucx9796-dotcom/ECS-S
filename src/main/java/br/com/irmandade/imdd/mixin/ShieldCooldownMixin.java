@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Escudo Lendário: mostra o cooldown da rajada no item, sem impedir o escudo de bloquear. */
+/** Escudo Lendário: mostra o cooldown da rajada no item, e impede o escudo de bloquear enquanto estiver em cooldown. */
 @Mixin(ItemCooldowns.class)
 public abstract class ShieldCooldownMixin {
 
@@ -22,10 +22,13 @@ public abstract class ShieldCooldownMixin {
         cir.setReturnValue(Math.max(cir.getReturnValueF(), rajada));
     }
 
-    /** O que impede o uso: só o cooldown normal de escudo (ex.: desativado por machado). */
+    /** Impede o uso (e o bloqueio) durante o cooldown da rajada, além do cooldown normal de escudo (machado). */
     @Inject(method = "isOnCooldown", at = @At("HEAD"), cancellable = true)
-    private void imdd$continuaBloqueando(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
+    private void imdd$bloqueiaNoCooldown(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
         if (!Cs4Relics.is(stack, Cs4Relics.ESCUDO)) return;
-        cir.setReturnValue(((ItemCooldowns) (Object) this).getCooldownPercent(new ItemStack(Items.SHIELD), 0.0f) > 0.0f);
+        ItemCooldowns self = (ItemCooldowns) (Object) this;
+        boolean rajada = self.getCooldownPercent(Cs4Abilities.marcaDaRajada(), 0.0f) > 0.0f;
+        boolean escudo = self.getCooldownPercent(new ItemStack(Items.SHIELD), 0.0f) > 0.0f;
+        cir.setReturnValue(rajada || escudo);
     }
 }

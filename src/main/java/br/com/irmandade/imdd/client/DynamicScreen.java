@@ -14,6 +14,7 @@ import java.util.Map;
 
 /**
  * Tela "Dinamicas" (só para ADM): cada série abre suas temporadas. Temporada sem id ainda avisa que não está disponível.
+ * Juntar dinâmicas é por comando (/dinamica juntar cs4 cs3); aqui as juntadas aparecem como "(atual)".
  * Montada só com widgets padrão (texto e botão).
  */
 public class DynamicScreen extends Screen {
@@ -46,6 +47,11 @@ public class DynamicScreen extends Screen {
         this.current = current;
     }
 
+    /** current pode trazer várias dinâmicas juntadas ("cs4+cs3"); true se esta é uma delas. */
+    private boolean isActive(String id) {
+        return id != null && ("+" + current + "+").contains("+" + id + "+");
+    }
+
     @Override
     protected void init() {
         int cx = this.width / 2;
@@ -58,15 +64,16 @@ public class DynamicScreen extends Screen {
     }
 
     private void initSeries(int cx) {
-        int y = Math.max(8, (this.height - 195) / 2);
+        int y = Math.max(8, (this.height - 215) / 2);
         y = text(colored("ECLIPSE", RED).withStyle(s -> s.withBold(true)), cx, y) + 10;
         y = text(colored("Dinamicas", BLUE).withStyle(s -> s.withBold(true)), cx, y) + 6;
         y = text(colored("ADM escolha uma dinamica para seu servidor", GRAY), cx, y) + 12;
 
         for (String name : new String[]{"IMDD", "CS", "Cosmo", "Guardians", "Eclipse"}) {
-            boolean isCurrent = SERIES.get(name).stream().anyMatch(s -> s.dynamic() != null && s.dynamic().equals(current));
+            boolean isCurrent = SERIES.get(name).stream().anyMatch(s -> isActive(s.dynamic()));
             y = button(isCurrent ? name + " (atual)" : name, cx, y, () -> show(name)) + 4;
         }
+        y = text(colored(current.contains("+") ? "Juntas: " + current.replace("+", " + ") : "Para juntar: /dinamica juntar cs4 cs3", GRAY), cx, y + 6);
         if (!notice.isEmpty()) text(colored(notice, RED), cx, y + 6);
     }
 
@@ -77,12 +84,12 @@ public class DynamicScreen extends Screen {
 
         for (Season season : seasons) {
             String label = season.label();
-            boolean active = season.dynamic() != null && season.dynamic().equals(current);
+            boolean active = isActive(season.dynamic());
             Button b = Button.builder(Component.literal(active ? label + " (atual)" : label), btn -> {
                 if (season.dynamic() != null) ClientPlayNetworking.send(new DynamicChoosePayload(season.dynamic()));   // o servidor responde fechando a tela
                 else unavailable(label);
             }).bounds(cx - 100, y, 200, 20).build();
-            b.active = !active;
+            b.active = !(active && current.equals(season.dynamic()));   // juntadas: clicar numa delas separa e fica só com ela
             this.addRenderableWidget(b);
             y += 22;
         }

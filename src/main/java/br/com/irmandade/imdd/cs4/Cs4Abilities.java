@@ -42,7 +42,7 @@ import java.util.UUID;
 /**
  * Relíquias CS4 ativas (parte 3):
  *  - Dragão Lendário (botão direito): dispara a bola de bafo do Ender Dragon; no impacto fica a nuvem.
- *  - Escudo Lendário (botão direito): rajada sônica do Warden, cooldown 10s. O escudo continua bloqueando normalmente.
+ *  - Escudo Lendário (botão direito): rajada sônica do Warden, cooldown 10s. Em cooldown o escudo não bloqueia.
  *  - Poção Lendária (botão direito): lança uma poção persistente (lingering) de Cegueira por 10s, cooldown 5s. A poção não é consumida.
  *  - Tridente Lendário: ao acertar uma entidade (corpo a corpo ou arremessado) dá Fadiga de Mineração 2 por 10s.
  */
@@ -86,6 +86,7 @@ public final class Cs4Abilities {
     public static void init() {
         UseItemCallback.EVENT.register((player, world, hand) -> onUseItem(player, world, hand));
         ServerTickEvents.END_SERVER_TICK.register(Cs4Abilities::tickBreath);
+        ServerTickEvents.END_SERVER_TICK.register(Cs4Abilities::tickEscudo);
 
         // Cabeça de dragão é bloco: clicar em um bloco também solta o bafo (em vez de colocar a cabeça)
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
@@ -117,15 +118,14 @@ public final class Cs4Abilities {
         if (!id.equals(Cs4Relics.DRAGAO) && !id.equals(Cs4Relics.ESCUDO) && !id.equals(Cs4Relics.POCAO)) return InteractionResult.PASS;
 
         if (id.equals(Cs4Relics.ESCUDO)) {
-            // não bloqueia o uso normal (o escudo continua levantando); só dispara a rajada quando o cooldown acabou
+            // em cooldown (rajada ou escudo desativado): não usa o item, logo não levanta nem defende
+            if (p.getCooldowns().isOnCooldown(s) || p.getCooldowns().isOnCooldown(marcaDaRajada())) return InteractionResult.FAIL;
             if (!w.isClientSide()) {
                 ServerPlayer sp = (ServerPlayer) p;
-                if (!sp.getCooldowns().isOnCooldown(marcaDaRajada())) {
-                    sp.getCooldowns().addCooldown(RAJADA, ESCUDO_COOLDOWN);   // o jogo envia ao cliente, que desenha a sombra
-                    RelicAbilities.sonicBoom(sp, (ServerLevel) w);   // a mesma rajada do Warden da Relíquia do Warden
-                }
+                sp.getCooldowns().addCooldown(RAJADA, ESCUDO_COOLDOWN);   // o jogo envia ao cliente, que desenha a sombra
+                RelicAbilities.sonicBoom(sp, (ServerLevel) w);   // a mesma rajada do Warden da Relíquia do Warden
             }
-            return InteractionResult.PASS;
+            return InteractionResult.FAIL;   // dispara a rajada e não levanta o escudo (o cooldown começa agora)
         }
 
         if (p.getCooldowns().isOnCooldown(s)) return InteractionResult.FAIL;
@@ -190,6 +190,16 @@ public final class Cs4Abilities {
     }
 
     /** Dano das nuvens no chão. */
+    /** Segurança: se o escudo lendário estiver levantado durante o cooldown, abaixa. */
+    private static void tickEscudo(MinecraftServer server) {
+        if (!DynamicState.isCs4()) return;
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            if (!sp.isUsingItem()) continue;
+            ItemStack u = sp.getUseItem();
+            if (Cs4Relics.is(u, Cs4Relics.ESCUDO) && sp.getCooldowns().isOnCooldown(marcaDaRajada())) sp.stopUsingItem();
+        }
+    }
+
     private static void tickBreath(MinecraftServer server) {
         if (!DynamicState.isCs4()) {
             POOLS.forEach(pool -> pool.cloud().discard());

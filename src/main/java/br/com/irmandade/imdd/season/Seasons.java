@@ -103,7 +103,7 @@ public final class Seasons {
                 !(source.getDirectEntity() instanceof ServerPlayer p && isNetheriteTool(p.getMainHandItem()) && toolsBlocked(p)));
     }
 
-    /** Chamado pelo DynamicState ao trocar de dinâmica. */
+    /** Chamado pelo DynamicState para cada dinâmica que passa a valer (não para as que já estavam ativas). */
     public static void onSwitch(MinecraftServer s, String id) {
         if (DynamicState.CS3.equals(id)) {   // o prazo de 24h recomeça
             long now = System.currentTimeMillis();
@@ -231,7 +231,8 @@ public final class Seasons {
     // ---------- netherite ----------
 
     public static boolean armorBlocked(Player p) {
-        if (DynamicState.is(DynamicState.CS5)) return data.renegades.contains(p.getUUID().toString());
+        // CS5 (renegado) e CS3 (bandeira vencida) bloqueiam a armadura de netherite; juntas, vale qualquer uma
+        if (DynamicState.is(DynamicState.CS5) && data.renegades.contains(p.getUUID().toString())) return true;
         return toolsBlocked(p);
     }
 

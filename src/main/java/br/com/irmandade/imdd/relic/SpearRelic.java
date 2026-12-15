@@ -93,13 +93,6 @@ public final class SpearRelic {
         } catch (Exception ignored) {}
     }
 
-    /**
-     * Não faz nada. O arremesso da lança foi removido; este método só existe para o build não quebrar
-     * se um SwingMixin antigo (que não está no imdd.mixins.json) ainda estiver no repositório.
-     * Pode apagar o SwingMixin.java e este método.
-     */
-    public static void onSwing(ServerPlayer player) {}
-
     private static InteractionResult onUse(Player player, Level world, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!RelicRegistry.is(stack, ID)) return InteractionResult.PASS;

@@ -18,10 +18,17 @@ public final class RelicsCommand {
                 .requires(br.com.irmandade.imdd.dynamic.DynamicState.relicsOp())
                 .executes(ctx -> {
                     ServerPlayer who = ctx.getSource().getPlayerOrException();
-                    if (br.com.irmandade.imdd.dynamic.DynamicState.isCs4()) br.com.irmandade.imdd.cs4.Cs4Menu.open(who);   // CS4: 18 slots, relíquias lendárias
+                    // CS4: 18 slots, relíquias lendárias. Com IMDD + CS4 juntas, o /relics abre a da CS4; a do IMDD é /relics imdd
+                    if (br.com.irmandade.imdd.dynamic.DynamicState.isCs4()) br.com.irmandade.imdd.cs4.Cs4Menu.open(who);
                     else RelicsMenu.open(who);
                     return 1;
                 })
+                .then(Commands.literal("imdd")
+                        .requires(br.com.irmandade.imdd.dynamic.DynamicState.imddOp())
+                        .executes(ctx -> { RelicsMenu.open(ctx.getSource().getPlayerOrException()); return 1; }))
+                .then(Commands.literal("cs4")
+                        .requires(br.com.irmandade.imdd.dynamic.DynamicState.op().and(src -> br.com.irmandade.imdd.dynamic.DynamicState.isCs4()))
+                        .executes(ctx -> { br.com.irmandade.imdd.cs4.Cs4Menu.open(ctx.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("entregues").requires(br.com.irmandade.imdd.dynamic.DynamicState.imddOp()).executes(ctx -> {
                     CommandSourceStack src = ctx.getSource();
                     for (String id : RelicRegistry.ids()) {

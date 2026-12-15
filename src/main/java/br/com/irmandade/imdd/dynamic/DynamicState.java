@@ -20,19 +20,23 @@ import net.minecraft.world.level.storage.LevelResource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
- * Dinâmica do servidor (por mundo). Só uma fica ativa:
+ * Dinâmica do servidor (por mundo). Uma ou MAIS ficam ativas ao mesmo tempo (/dinamica juntar cs4 cs3):
  *  - IMDD: relíquias, sorteio/entrega e Dia do Expurgo (tudo do mod Irmandade);
- *  - CS4: relíquias lendárias próprias (pacote cs4/), sem eventos e sem as relíquias do IMDD.
+ *  - CS4: relíquias lendárias próprias (pacote cs4/), sem eventos e sem as relíquias do IMDD;
+ *  - demais temporadas: regras em season/.
+ * Juntadas, cada uma continua com as suas regras (é uma dinâmica nova, feita da soma delas).
  * O /hardcore e os utilitários (/pvp, /tab, /desaparecer, /spawn) não dependem da dinâmica.
  *
  * Mundo novo: ninguém sem OP entra (kick) até um ADM escolher a dinâmica na tela "Dinamicas" (ou por /dinamica).
  * Mundo que já tinha jogadores antes desta função: assume IMDD (era o que já rodava).
- * Salvo em &lt;mundo&gt;/imdd_dynamic.json.
+ * Salvo em &lt;mundo&gt;/imdd_dynamic.json ("dynamic": "cs4" ou, juntadas, "cs4+cs3").
  */
 public final class DynamicState {
     public static final String IMDD = "imdd";
@@ -42,31 +46,56 @@ public final class DynamicState {
 
     private static final Gson GSON = new Gson();
     private static final Predicate<CommandSourceStack> OP = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS);
-    private static volatile String current = null;   // null = ainda não escolhida
+    /** Separador das dinâmicas juntadas no texto salvo/enviado ao cliente (ex.: "cs4+cs3"). */
+    public static final String SEP = "+";
+
+    private static volatile String current = null;                 // null = ainda não escolhida; juntadas: "cs4+cs3"
+    private static volatile List<String> active = List.of();       // ids ativos, na ordem de ALL
     private static MinecraftServer server;
 
     private DynamicState() {}
 
     // ---------- consulta ----------
 
-    /** id da dinâmica ativa, ou null se o servidor ainda não escolheu. */
+    /** Dinâmica ativa como texto ("cs4" ou, juntadas, "cs4+cs3"), ou null se o servidor ainda não escolheu. */
     public static String current() { return current; }
 
-    public static boolean isSet() { return current != null; }
+    /** Ids das dinâmicas ativas (vazio se ainda não escolheu). */
+    public static List<String> active() { return active; }
 
-    public static boolean is(String id) { return id.equals(current); }
+    public static boolean isSet() { return !active.isEmpty(); }
 
-    /** true só na dinâmica IMDD: Dia do Expurgo e demais eventos. */
-    public static boolean isImdd() { return IMDD.equals(current); }
+    /** true se a dinâmica está ativa (sozinha ou juntada com outras). */
+    public static boolean is(String id) { return active.contains(id); }
 
-    /** true só na dinâmica CS4: relíquias lendárias do pacote CS4 (pacote cs4/). */
-    public static boolean isCs4() { return CS4.equals(current); }
+    /** true se há mais de uma dinâmica ativa (/dinamica juntar). */
+    public static boolean isMerged() { return active.size() > 1; }
 
-    /** true só no IMDD: relíquias do IMDD (entrega, sorteio, habilidades). Na CS4 elas ficam inativas. */
-    public static boolean hasImddRelics() { return IMDD.equals(current); }
+    /** true se é a única dinâmica ativa. */
+    public static boolean isOnly(String id) { return active.size() == 1 && active.get(0).equals(id); }
 
-    public static String label(String id) {
-        if (id == null) return "nenhuma";
+    /** true se o IMDD está ativo (sozinho ou juntado): Dia do Expurgo e demais eventos. */
+    public static boolean isImdd() { return is(IMDD); }
+
+    /** true se a CS4 está ativa (sozinha ou juntada): relíquias lendárias do pacote CS4 (pacote cs4/). */
+    public static boolean isCs4() { return is(CS4); }
+
+    /** true se o IMDD está ativo: relíquias do IMDD (entrega, sorteio, habilidades). Sem o IMDD elas ficam inativas. */
+    public static boolean hasImddRelics() { return is(IMDD); }
+
+    /** Nome de uma dinâmica ("CS 4") ou de várias juntadas ("CS 4 + CS 3"). */
+    public static String label(String ids) {
+        if (ids == null || ids.isEmpty()) return "nenhuma";
+        StringBuilder sb = new StringBuilder();
+        for (String id : ids.split("\\" + SEP)) {
+            if (id.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(" + ");
+            sb.append(labelOne(id));
+        }
+        return sb.length() == 0 ? "nenhuma" : sb.toString();
+    }
+
+    private static String labelOne(String id) {
         return switch (id) {
             case IMDD -> "IMDD 5";
             case IMDD1 -> "IMDD 1";
@@ -78,6 +107,27 @@ public final class DynamicState {
             case CS5 -> "CS 5";
             default -> "nenhuma";
         };
+    }
+
+    /** Converte o que o ADM digitou (cs4, cs, imdd, imdd5...) no id da dinâmica; null se não existe. */
+    public static String resolve(String token) {
+        if (token == null) return null;
+        String t = token.trim().toLowerCase(Locale.ROOT);
+        if (t.equals("cs")) return CS4;       // /dinamica cs sempre foi a CS 4
+        if (t.equals("imdd5")) return IMDD;
+        return ALL.contains(t) ? t : null;
+    }
+
+    /** Ordena na ordem de ALL e tira repetidos: "cs3 cs4 cs4" e "cs4 cs3" viram a mesma dinâmica. */
+    private static List<String> canonical(List<String> ids) {
+        List<String> out = new ArrayList<>();
+        for (String id : ALL) if (ids.contains(id)) out.add(id);
+        return List.copyOf(out);
+    }
+
+    private static void setActive(List<String> ids) {
+        active = ids;
+        current = ids.isEmpty() ? null : String.join(SEP, ids);
     }
 
     /** /expurgo: só para OP e só na dinâmica IMDD. */
@@ -98,23 +148,23 @@ public final class DynamicState {
 
     public static void init() {
         ServerLifecycleEvents.SERVER_STARTED.register(DynamicState::load);
-        ServerLifecycleEvents.SERVER_STOPPED.register(s -> { server = null; current = null; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(s -> { server = null; setActive(List.of()); });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> onJoin(handler.getPlayer()));
         ServerTickEvents.END_SERVER_TICK.register(s -> {
             // enquanto não escolhida, reabre a tela dos ADMs a cada 2s (a tela de carregamento do mundo pode fechá-la)
-            if (current != null || s.getTickCount() % 40 != 0) return;
+            if (isSet() || s.getTickCount() % 40 != 0) return;
             for (ServerPlayer p : s.getPlayerList().getPlayers()) if (isAdmin(p)) sendOpen(p, false);
         });
         ServerPlayNetworking.registerGlobalReceiver(DynamicChoosePayload.TYPE, (payload, context) -> {
             ServerPlayer p = context.player();
             if (server == null || !isAdmin(p) || !ALL.contains(payload.id())) return;
-            if (payload.id().equals(current)) return;
+            if (isOnly(payload.id())) return;   // clicar numa temporada separa as juntadas e fica só com ela
             switchTo(server, payload.id(), p.getName().getString());
         });
     }
 
     private static void onJoin(ServerPlayer p) {
-        if (current != null) return;
+        if (isSet()) return;
         if (!isAdmin(p)) {
             p.connection.disconnect(Component.literal("O servidor ainda não foi configurado.\nUm ADM precisa entrar e escolher a dinâmica. Tente de novo em instantes."));
             return;
@@ -127,32 +177,40 @@ public final class DynamicState {
         if (ServerPlayNetworking.canSend(p, DynamicOpenPayload.TYPE)) {
             ServerPlayNetworking.send(p, new DynamicOpenPayload(current == null ? "" : current, true));
         } else if (chatFallback) {
-            p.sendSystemMessage(TabText.parse("&dECS &7» &fEscolha a dinâmica: &e/dinamica imdd &fou &e/dinamica cs"));
+            p.sendSystemMessage(TabText.parse("&dECS &7» &fEscolha a dinâmica: &e/dinamica imdd &fou &e/dinamica cs &f(ou junte: &e/dinamica juntar cs4 cs3&f)"));
         }
     }
 
     // ---------- troca ----------
 
-    /**
-     * Troca a dinâmica. Saindo do IMDD: encerra o Dia do Expurgo, apaga TODAS as relíquias (online e offline)
-     * e zera entrega/contadores. Voltando ao IMDD (vindo de outra): novo sorteio de relíquias para todos.
-     * Retorna false se a dinâmica for inválida ou já for a atual.
-     */
+    /** Troca para UMA dinâmica (separa se havia várias juntadas). */
     public static boolean switchTo(MinecraftServer s, String id, String by) {
-        if (!ALL.contains(id) || id.equals(current)) return false;
-        String old = current;
-        current = id;   // já vale: os ganchos do IMDD passam a ficar inativos antes da limpeza
-        save();
-        Imdd.LOGGER.info("Dinâmica: {} -> {} (por {})", old, id, by);
+        return switchTo(s, List.of(id), by);
+    }
 
-        if (IMDD.equals(old)) leaveImdd(s);   // as relíquias continuam: só os eventos acabam
-        br.com.irmandade.imdd.season.Seasons.onSwitch(s, id);
+    /**
+     * Troca a dinâmica ativa por uma ou mais (juntar). Saindo do IMDD o Dia do Expurgo é encerrado; as relíquias
+     * NÃO são apagadas. Temporadas que entram agora são avisadas (Seasons.onSwitch); as que já estavam ativas
+     * seguem sem reiniciar. Retorna false se algum id for inválido, a lista for vazia ou já for exatamente a atual.
+     */
+    public static boolean switchTo(MinecraftServer s, List<String> ids, String by) {
+        if (ids.isEmpty() || !ALL.containsAll(ids)) return false;
+        List<String> next = canonical(ids);
+        if (next.equals(active)) return false;
+        List<String> old = active;
+        setActive(next);   // já vale: os ganchos das dinâmicas que saíram passam a ficar inativos antes da limpeza
+        save();
+        Imdd.LOGGER.info("Dinâmica: {} -> {} (por {})", old, next, by);
+
+        if (old.contains(IMDD) && !next.contains(IMDD)) leaveImdd(s);   // as relíquias continuam: só os eventos acabam
+        for (String id : next) if (!old.contains(id)) br.com.irmandade.imdd.season.Seasons.onSwitch(s, id);
 
         for (ServerPlayer p : s.getPlayerList().getPlayers()) {
-            s.getCommands().sendCommands(p);   // /relics e /expurgo aparecem/somem
-            if (ServerPlayNetworking.canSend(p, DynamicOpenPayload.TYPE)) ServerPlayNetworking.send(p, new DynamicOpenPayload(id, false)); // fecha a tela
+            s.getCommands().sendCommands(p);   // /relics, /expurgo, /farms... aparecem/somem
+            if (ServerPlayNetworking.canSend(p, DynamicOpenPayload.TYPE)) ServerPlayNetworking.send(p, new DynamicOpenPayload(current, false)); // fecha a tela
         }
-        s.getPlayerList().broadcastSystemMessage(TabText.parse("&dECS &7» &fDinâmica do servidor: &e" + label(id) + "&f."), false);
+        String msg = next.size() > 1 ? "&dECS &7» &fDinâmicas juntas: &e" : "&dECS &7» &fDinâmica do servidor: &e";
+        s.getPlayerList().broadcastSystemMessage(TabText.parse(msg + label(current) + "&f."), false);
         return true;
     }
 
@@ -167,19 +225,21 @@ public final class DynamicState {
 
     private static void load(MinecraftServer s) {
         server = s;
-        current = null;
+        setActive(List.of());
         try {
             Path f = file(s);
             if (Files.exists(f)) {
                 JsonObject o = GSON.fromJson(Files.readString(f), JsonObject.class);
                 if (o != null && o.has("dynamic") && !o.get("dynamic").isJsonNull()) {
-                    String id = o.get("dynamic").getAsString();
-                    if (ALL.contains(id)) current = id;
+                    // um id ("cs4") ou vários juntados ("cs4+cs3"); ids que não existem mais são ignorados
+                    List<String> ids = new ArrayList<>();
+                    for (String id : o.get("dynamic").getAsString().split("\\" + SEP)) if (ALL.contains(id.trim())) ids.add(id.trim());
+                    setActive(canonical(ids));
                 }
                 return;
             }
             // primeira vez neste mundo: se já havia jogadores, o mundo rodava o IMDD; se é novo, o ADM escolhe
-            if (worldHasPlayers(s)) current = IMDD;
+            if (worldHasPlayers(s)) setActive(List.of(IMDD));
             save();
         } catch (Exception e) {
             Imdd.LOGGER.error("Falha ao ler imdd_dynamic.json", e);

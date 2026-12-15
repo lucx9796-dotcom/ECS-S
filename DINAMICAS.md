@@ -13,11 +13,24 @@ NÃO foi compilado (mesmo aviso dos ports anteriores). Nomes assumidos do 26.3, 
 - Não mudam com a dinâmica: `/hardcore`, `/pvp`, `/tab`, `/desaparecer`, `/spawn`.
 
 ## Comandos (só op)
-- `/dinamica` abre a tela (ou mostra a atual); `/dinamica status`; `/dinamica imdd`; `/dinamica cs4`.
+- `/dinamica` abre a tela (ou mostra a atual); `/dinamica status`; `/dinamica imdd`; `/dinamica cs4` (ou `cs`).
+- **`/dinamica juntar <a> <b> [...]`**: junta 2 ou mais dinâmicas numa nova, com as regras de todas ao mesmo tempo.
+  Ex.: `/dinamica juntar cs4 cs3` (relíquias lendárias + bandeira/netherite da CS 3). Aceita o tab para completar os ids.
 - Trocar IMDD -> CS4 encerra o Dia do Expurgo se estiver ativo. As relíquias NÃO são apagadas na troca.
 - `/relics sortear` (novo): apaga as relíquias de todos e faz novo sorteio no baú do fim (offline recebem ao entrar).
   Útil na CS4: se uma relíquia cair no void do End (Hardcore + relíquias destruídas), no IMDD o re-sorteio vem no próximo
   Expurgo; na CS4 não há Expurgo, então o admin usa este comando.
+
+## Juntar dinâmicas
+- `/dinamica juntar cs4 cs3` **substitui** o que estava ativo pela soma das listadas (a ordem não importa; repetida conta uma vez; mínimo 2).
+  Para separar, escolha uma só: `/dinamica cs4` (ou clique numa temporada na tela). `/dinamica status` mostra "CS 4 + CS 3 (juntadas)".
+- Salvo em `imdd_dynamic.json` como `"dynamic": "cs4+cs3"` (arquivo antigo com um id só continua funcionando).
+- Ao juntar, quem já estava ativa não reinicia (ex.: o prazo de 24h da bandeira da CS 3 só recomeça se a CS 3 *entrar* agora).
+  Ao tirar o IMDD da soma, o Dia do Expurgo é encerrado (como na troca normal).
+- Conflitos tratados:
+  - **IMDD + CS4**: `/relics` abre a GUI da CS4; use `/relics imdd` para a do IMDD (e `/relics cs4` para a da CS4).
+  - **CS3 + CS5**: armadura de netherite fica bloqueada se *qualquer* regra bloquear (bandeira vencida ou renegado).
+- IMDD 1 e IMDD 4 não têm regras próprias: juntar com eles não muda nada.
 
 ## Mundo novo
 - Estado em `<mundo>/imdd_dynamic.json` (por mundo, não em config/).
@@ -26,9 +39,9 @@ NÃO foi compilado (mesmo aviso dos ports anteriores). Nomes assumidos do 26.3, 
 - Mundo que já tinha jogadores (playerdata) antes desta função assume **imdd**.
 
 ## Código
-`DynamicState.hasRelics()` (imdd ou cs4) guarda tudo das relíquias; `DynamicState.isImdd()` guarda só o Expurgo.
+`DynamicState.hasImddRelics()` guarda as relíquias do IMDD; `isCs4()` as da CS4; `isImdd()` o Expurgo. Todos valem para a dinâmica sozinha **ou** juntada (`is(id)` = está no conjunto ativo; `isOnly(id)` = é a única).
 Arquivos: `dynamic/DynamicState.java`, `dynamic/DynamicCommand.java`, `net/Dynamic*Payload.java`, `client/DynamicScreen.java`,
-`assets/imdd/textures/logo/eclipse.png`. Nova dinâmica: id em `DynamicState.ALL` + botão em `DynamicScreen.init`.
+`assets/imdd/textures/logo/eclipse.png`. Nova dinâmica: id em `DynamicState.ALL` (+ nome em `labelOne`) + botão em `DynamicScreen`; já pode ser usada em `/dinamica juntar`.
 
 ## Temporadas (NÃO compilado)
 | Botão | id (`/dinamica <id>`) | Regra |

@@ -19,7 +19,7 @@ Nível do pedido = amplificador-1. Efeitos normais (ícone/partículas). Número
 
 ## Parte 3 (feita): ativas — `cs4/Cs4Abilities.java`
 - Dragão Lendário: botão direito dispara a bola de bafo do Ender Dragon; no impacto fica uma nuvem (raio 3, crescendo até 7) por 10s; 6 de dano por segundo, sem ferir o dono. Cooldown 5s.
-- Escudo Lendário: botão direito dispara a rajada do Warden (`RelicAbilities.sonicBoom`, 10 de dano). Cooldown 10s guardado em memória (não usa o cooldown do item, para o escudo continuar bloqueando).
+- Escudo Lendário: botão direito dispara a rajada do Warden (`RelicAbilities.sonicBoom`, 10 de dano). Em cooldown (10s) o escudo não levanta nem defende.
 - Poção Lendária: botão direito lança uma lingering potion (mesma cor 15925418) de Cegueira 10s (800 ticks no item = 10s na nuvem). Cooldown 5s. A poção não é consumida. Criada por `/summon lingering_potion`.
 - Tridente Lendário: ao causar dano (corpo a corpo ou arremessado) dá Fadiga de Mineração 2 por 10s.
 

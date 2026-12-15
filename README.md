@@ -6,9 +6,9 @@ Mod **Fabric** para Minecraft **26.3** (Java 25) com as dinâmicas do servidor (
 
 ## Dinâmicas
 
-Na tela de escolha, IMDD e CS abrem a lista de temporadas; só a **CS 4** (itens lendários) está disponível. O comando é `/dinamica cs` (ou `/dinamica imdd`).
+Na tela de escolha, IMDD e CS abrem a lista de temporadas (IMDD 1/2/4/5, CS 1/3/4/5 já têm regras; as demais ainda não). Comandos: `/dinamica imdd`, `/dinamica cs4`, `/dinamica cs3`...
 
-O servidor roda **uma** dinâmica por mundo (`/dinamica`, só op):
+O servidor roda **uma** dinâmica por mundo (`/dinamica`, só op) — ou **várias juntadas** com `/dinamica juntar`, ex.: `/dinamica juntar cs4 cs3`. Veja [`DINAMICAS.md`](DINAMICAS.md).
 
 | Dinâmica | O que é |
 |---|---|

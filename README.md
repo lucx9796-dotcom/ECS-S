@@ -33,7 +33,7 @@ Não dependem da dinâmica: `/hardcore`, `/pvp`, `/tab`, `/desaparecer`, `/spawn
 | Poção Lendária | poção arremessável | botão direito: poção persistente de Cegueira 10s (cooldown 5s) | ✅ |
 | Tridente Lendário | tridente | ao acertar: Fadiga de Mineração 2 por 10s | ✅ |
 | Picareta Lendária | picareta de ferro | — (só o item, Eficiência 10) | ✅ |
-| Capacete Lendário dos Gêmeos | capacete de tartaruga | dois jogadores com o capacete dividem a vida (e morrem juntos); Respiração Aquática 2 | ✅ |
+| Capacete Lendário dos Gêmeos | capacete de tartaruga | dois jogadores com o capacete: golpe fatal em um atinge o outro, e só o totem salva (a vida é separada); Respiração Aquática 2 | ✅ |
 | Relógio Lendário | relógio | GUI de jogadores: transforma-se no jogador escolhido | ✅ |
 | Bússola Lendária | bússola | GUI de jogadores: rastreia o jogador escolhido | ✅ |
 
